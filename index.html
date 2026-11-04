@@ -36,6 +36,7 @@
   .box.on .s{color:var(--orange-d)}
   .box:disabled{cursor:not-allowed;color:var(--off);background:#FAFAFA}
   .box.time{padding:13px 6px;font-weight:600}
+  .box.date{padding:12px 6px;font-weight:600;font-size:15.5px}
   .box .full{display:block;font-size:11.5px;font-weight:500;color:var(--off)}
   #times{margin-top:12px;display:none}
   #times.show{display:block;animation:fade .2s}
@@ -84,7 +85,7 @@
 </head>
 <body>
 <div class="wrap">
-  <div class="preview" id="previewBar">미리보기 모드 · 시트에 기록되지 않습니다<br>(현재 10:20 가정 · 12:00 ~ 12:30은 마감 예시 · 010-0000-0000은 명단 외 번호 예시)</div>
+  <div class="preview" id="previewBar">미리보기 모드 · 시트에 기록되지 않습니다<br>(현재 10:20 가정 · 오늘 12:00 ~ 12:30은 마감 예시 · 010-0000-0000은 명단 외 번호 예시)</div>
 
   <div id="formView">
     <div class="card intro">
@@ -93,7 +94,7 @@
       <p>학습 시작에 도움이 되는 몇 가지 내용을 안내드리고자 연락드립니다. 아래에서 통화 가능한 시간대를 선택해 주시면 해당 시간대에 맞춰 연락드리겠습니다.</p>
       <p class="note">시간대를 선택하지 않으실 경우, 별도 시간 지정 없이 연락드릴 수 있는 점 참고 부탁드립니다.</p>
       <div class="chat">
-        <p>다른 날 통화를 원하시거나 원하시는 시간대가 없는 경우에는 채팅 상담으로 문의해 주시면 안내드리겠습니다.</p>
+        <p>안내된 날짜 외에 통화를 원하시거나 원하시는 시간대가 없는 경우에는 채팅 상담으로 문의해 주시면 안내드리겠습니다.</p>
         <span class="chat-tit">▼ 채팅 상담</span>
         <a class="chat-link" href="https://dankkume.channel.io" target="_blank" rel="noopener">https://dankkume.channel.io</a>
       </div>
@@ -109,13 +110,18 @@
       </div>
 
       <div class="field" style="margin-bottom:14px">
+        <label class="tit">날짜</label>
+        <div class="grid2" id="dateGrid"></div>
+        <div class="notice" id="dateNotice"></div>
+      </div>
+
+      <div class="field" style="margin-bottom:14px" id="timeField">
         <label class="tit">시간</label>
         <div class="grid2">
           <button type="button" class="box period" data-period="오전">오전<span class="s">10:00 ~ 12:00</span></button>
           <button type="button" class="box period" data-period="오후">오후<span class="s">12:00 ~ 16:00</span></button>
         </div>
-        <div class="notice" id="timeNotice"></div>
-        <div id="times">
+                <div id="times">
           <label class="tit" style="margin-top:16px">시간대</label>
           <div class="grid2" id="timeGrid"></div>
         </div>
@@ -170,30 +176,50 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbwWUkj017tcWZwCtq-IavESVC
   var HAS_GAS = typeof google !== 'undefined' && google.script && google.script.run;
   var MODE = HAS_GAS ? 'gas' : (API_URL ? 'api' : 'mock');
 
-  var mock = {
-    nowMin: 10 * 60 + 20,          // 미리보기에서는 10:20으로 가정
-    counts: {'12:00~12:30': 3},
-    last: null,
-    slots: {'오전':['10:00~10:30','10:30~11:00','11:00~11:30','11:30~12:00'],'오후':['12:00~12:30','14:30~15:00','15:00~15:30','15:30~16:00']},
-    isPast: function(t){ var e = t.split('~'), p = (e[1] || e[0]).split(':'); return mock.nowMin >= (+p[0]) * 60 + (+p[1]) - 10; },
-    getPageData: function(){
-      var full = {}, past = {};
-      [].concat(mock.slots['오전'], mock.slots['오후']).forEach(function(t){
-        full[t] = (mock.counts[t]||0) >= 3; past[t] = mock.isPast(t);
-      });
-      return {slots: mock.slots, full: full, past: past};
-    },
-    submitChoice: function(p){
-      if (!p.agree) return {ok:false, code:'AGREE', message:'개인정보 수집·이용에 동의해 주세요.'};
-      if (p.phone === '01000000000') return {ok:false, code:'NOT_FOUND', message:'등록된 연락처를 찾을 수 없습니다. 학습 신청 시 입력하신 연락처를 다시 확인해 주세요.'};
-      if (!p.optOut && mock.isPast(p.time)) return {ok:false, code:'PAST', message:'선택하신 시간대가 이미 지났습니다. 다른 시간대를 선택해 주세요.', page: mock.getPageData()};
-      if (!p.optOut && (mock.counts[p.time]||0) >= 3 && mock.last !== p.time)
-        return {ok:false, code:'FULL', message:'선택하신 시간대가 방금 마감되었습니다. 다른 시간대를 선택해 주세요.', page: mock.getPageData()};
-      if (mock.last) mock.counts[mock.last]--;
-      if (!p.optOut) { mock.counts[p.time] = (mock.counts[p.time]||0) + 1; mock.last = p.time; } else mock.last = null;
-      return {ok:true, optOut:p.optOut, label: p.optOut ? '연락 원치 않음' : p.period + ' ' + p.time};
-    }
-  };
+  /* 미리보기 전용: 실제 운영에서는 Apps Script가 날짜·마감을 계산합니다 */
+  var mock = (function(){
+    var W = ['일','월','화','수','목','금','토'];
+    function key(dt){ return dt.toISOString().slice(0,10); }
+    function utc(k){ var p = k.split('-'); return new Date(Date.UTC(+p[0], +p[1]-1, +p[2], 12)); }
+    function add(k, n){ var d = utc(k); d.setUTCDate(d.getUTCDate()+n); return key(d); }
+    function nextBiz(k){ var x = add(k,1); while ([0,6].indexOf(utc(x).getUTCDay()) >= 0) x = add(x,1); return x; }
+    function label(k){ var d = utc(k); return (d.getUTCMonth()+1)+'월 '+d.getUTCDate()+'일 ('+W[d.getUTCDay()]+')'; }
+    var now = new Date(Date.now() + 9*3600*1000), today = key(now);
+    var m = {
+      nowMin: 10 * 60 + 20,          // 미리보기에서는 10:20으로 가정
+      counts: {}, last: null,
+      slots: {'오전':['10:00~10:30','10:30~11:00','11:00~11:30','11:30~12:00'],'오후':['12:00~12:30','14:30~15:00','15:00~15:30','15:30~16:00']},
+      isPast: function(t){ var e = t.split('~'), p = (e[1] || e[0]).split(':'); return m.nowMin >= (+p[0]) * 60 + (+p[1]) - 10; },
+      dates: function(){ var b = [0,6].indexOf(utc(today).getUTCDay()) >= 0 ? nextBiz(today) : today; return [b, nextBiz(b)]; },
+      getPageData: function(){
+        var full = {}, past = {}, ds = m.dates();
+        ds.forEach(function(k){
+          full[k] = {}; past[k] = {};
+          [].concat(m.slots['오전'], m.slots['오후']).forEach(function(t){
+            full[k][t] = (m.counts[k+'|'+t]||0) >= 3; past[k][t] = k === today && m.isPast(t);
+          });
+        });
+        return {slots: m.slots, full: full, past: past, dates: ds.map(function(k){
+          return {key:k, label:label(k), today:k===today, tag: k===today ? '오늘' : (k===add(today,1) ? '내일' : '')};
+        })};
+      },
+      submitChoice: function(p){
+        if (!p.agree) return {ok:false, code:'AGREE', message:'개인정보 수집·이용에 동의해 주세요.'};
+        if (p.phone === '01000000000') return {ok:false, code:'NOT_FOUND', message:'등록된 연락처를 찾을 수 없습니다. 학습 신청 시 입력하신 연락처를 다시 확인해 주세요.'};
+        var k = p.date + '|' + p.time;
+        if (!p.optOut && p.date === today && m.isPast(p.time)) return {ok:false, code:'PAST', message:'선택하신 시간대가 이미 지났습니다. 다른 시간대를 선택해 주세요.', page: m.getPageData()};
+        if (!p.optOut && (m.counts[k]||0) >= 3 && m.last !== k)
+          return {ok:false, code:'FULL', message:'선택하신 시간대가 방금 마감되었습니다. 다른 시간대를 선택해 주세요.', page: m.getPageData()};
+        if (m.last) m.counts[m.last]--;
+        if (!p.optOut) { m.counts[k] = (m.counts[k]||0) + 1; m.last = k; } else m.last = null;
+        return {ok:true, optOut:p.optOut, label: p.optOut ? '연락 원치 않음' : label(p.date) + ' ' + p.period + ' ' + p.time};
+      }
+    };
+    m.counts[today + '|12:00~12:30'] = 3;   // 마감 예시
+    return m;
+  })();
+
+  var BASE = '';   // 링크의 발송일(d)
 
   function api(fn, arg){
     if (MODE === 'gas') return new Promise(function(resolve, reject){
@@ -201,7 +227,7 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbwWUkj017tcWZwCtq-IavESVC
     });
     if (MODE === 'api') {
       if (fn === 'getPageData')
-        return fetch(API_URL + '?action=data&t=' + Date.now()).then(function(r){ return r.json(); });
+        return fetch(API_URL + '?action=data&d=' + encodeURIComponent(BASE) + '&t=' + Date.now()).then(function(r){ return r.json(); });
       // text/plain으로 보내야 브라우저 사전 확인(CORS) 없이 Apps Script로 전달됩니다
       return fetch(API_URL, {method:'POST', body: JSON.stringify(arg), headers:{'Content-Type':'text/plain;charset=utf-8'}})
         .then(function(r){ return r.json(); });
@@ -211,7 +237,7 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbwWUkj017tcWZwCtq-IavESVC
 
   /* ── 상태 ── */
   var $ = function(id){ return document.getElementById(id); };
-  var state = {period:null, time:null, optOut:false, agree:false, data:null};
+  var state = {date:null, period:null, time:null, optOut:false, agree:false, data:null};
 
   function digits(v){ return (v||'').replace(/\D/g,'').slice(0,11); }
   function fmt(d){
@@ -222,35 +248,62 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbwWUkj017tcWZwCtq-IavESVC
   }
   function disp(t){ return String(t || '').replace('~', ' ~ '); }
   function phoneOk(){ return /^01[016789]\d{7,8}$/.test(digits($('phone').value)); }
-  function usable(t){ return state.data && !state.data.full[t] && !state.data.past[t]; }
+  function usableOn(date, t){ var D = state.data; return !!(D && date && D.full[date] && !D.full[date][t] && !D.past[date][t]); }
+  function usable(t){ return usableOn(state.date, t); }
   function periodUsable(p){ return state.data && state.data.slots[p].some(usable); }
+  function allSlots(){ var S = state.data.slots; return Object.keys(S).reduce(function(a,k){ return a.concat(S[k]); }, []); }
+  function dateUsable(date){ return state.data && allSlots().some(function(t){ return usableOn(date, t); }); }
 
   function toast(msg){
     var t = $('toast'); t.textContent = msg; t.style.display = 'block';
     clearTimeout(t._h); t._h = setTimeout(function(){ t.style.display='none'; }, 4000);
   }
 
+  function renderDates(){
+    var grid = $('dateGrid'), dates = (state.data && state.data.dates) || [];
+    grid.innerHTML = '';
+    if (state.date && !dateUsable(state.date)) { state.date = null; state.period = null; state.time = null; }
+    if (!state.date && !state.optOut) {
+      var first = dates.filter(function(x){ return dateUsable(x.key); })[0];
+      if (first) state.date = first.key;
+    }
+    dates.forEach(function(x){
+      var ok = dateUsable(x.key);
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'box date' + (ok && x.key === state.date && !state.optOut ? ' on' : '');
+      b.innerHTML = x.label + '<span class="s">' + (ok ? (x.tag || '') : '마감') + '</span>';
+      b.disabled = !ok;
+      b.onclick = function(){
+        if (state.date !== x.key) { state.period = null; state.time = null; }
+        state.date = x.key; state.optOut = false; refresh();
+      };
+      grid.appendChild(b);
+    });
+    var anyDate = dates.some(function(x){ return dateUsable(x.key); });
+    $('timeField').style.display = anyDate ? 'block' : 'none';
+    var n = $('dateNotice');
+    if (state.data && !anyDate) {
+      n.textContent = '선택 가능한 날짜가 없습니다. 채팅 상담으로 문의해 주시면 안내드리겠습니다.';
+      n.style.display = 'block';
+    } else n.style.display = 'none';
+  }
+
   function renderPeriods(){
-    var anyLeft = false;
     document.querySelectorAll('.period').forEach(function(el){
       var p = el.dataset.period, ok = !state.data || periodUsable(p);
-      if (ok) anyLeft = true;
       el.disabled = !ok;
       el.classList.toggle('on', ok && p === state.period && !state.optOut);
-      var allPast = state.data && state.data.slots[p].every(function(t){ return state.data.past[t]; });
+      var allPast = state.data && state.date && state.data.slots[p].every(function(t){ return state.data.past[state.date][t]; });
       el.querySelector('.s').textContent = ok ? el.dataset.range : (allPast ? '선택 가능 시간 지남' : '마감');
     });
     if (state.period && !periodUsable(state.period)) { state.period = null; state.time = null; }
-    var n = $('timeNotice');
-    if (state.data && !anyLeft) { n.textContent = '오늘 선택 가능한 시간대가 없습니다.'; n.style.display = 'block'; }
-    else n.style.display = 'none';
   }
 
   function renderTimes(){
     var grid = $('timeGrid'); grid.innerHTML = '';
-    if (!state.period || !state.data) { $('times').classList.remove('show'); return; }
+    if (!state.period || !state.data || !state.date) { $('times').classList.remove('show'); return; }
     state.data.slots[state.period].forEach(function(t){
-      var past = state.data.past[t], full = state.data.full[t];
+      var past = state.data.past[state.date][t], full = state.data.full[state.date][t];
       var b = document.createElement('button');
       b.type = 'button'; b.className = 'box time' + (state.time === t ? ' on' : '');
       b.innerHTML = disp(t) + (past ? '<span class="full">지난 시간</span>' : full ? '<span class="full">마감</span>' : '');
@@ -263,6 +316,7 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbwWUkj017tcWZwCtq-IavESVC
 
   function refresh(){
     if (state.time && !usable(state.time)) state.time = null;
+    renderDates();
     renderPeriods();
     renderTimes();
     var ok = phoneOk();
@@ -271,7 +325,7 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbwWUkj017tcWZwCtq-IavESVC
     $('optOut').classList.toggle('on', state.optOut);
     $('optHint').style.display = ok ? 'none' : 'block';
     $('agreeBox').classList.toggle('on', state.agree);
-    $('submitBtn').disabled = !(ok && state.agree && (state.optOut || state.time));
+    $('submitBtn').disabled = !(ok && state.agree && (state.optOut || (state.date && state.time)));
   }
 
   /* ── 이벤트 ── */
@@ -299,7 +353,8 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbwWUkj017tcWZwCtq-IavESVC
   $('submitBtn').addEventListener('click', function(){
     var btn = this; btn.disabled = true; btn.textContent = '접수 중...';
     $('formCard').classList.add('loading');
-    api('submitChoice', {phone: digits($('phone').value), period: state.period, time: state.time, optOut: state.optOut, agree: state.agree})
+    api('submitChoice', {phone: digits($('phone').value), d: BASE, date: state.date, period: state.period,
+                         time: state.time, optOut: state.optOut, agree: state.agree})
       .then(function(res){
         if (res.ok) return showDone(res);
         toast(res.message || '다시 시도해 주세요.');
@@ -335,21 +390,27 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbwWUkj017tcWZwCtq-IavESVC
   }
 
   function loadData(){
-    return api('getPageData').then(function(d){ state.data = d; refresh(); })
+    return api('getPageData', BASE).then(function(d){ state.data = d; refresh(); })
       .catch(function(){ toast('시간대 정보를 불러오지 못했습니다. 새로고침해 주세요.'); });
   }
 
   /* ── 시작 ── */
   if (MODE === 'mock') $('previewBar').style.display = 'block';
-  // 링크에 ?tel=01012345678 을 붙이면 연락처가 미리 채워집니다 (선택 사항)
-  function prefill(t){ if (t) { $('phone').value = fmt(digits(t)); refresh(); } }
-  if (MODE === 'gas' && google.script.url) {
-    google.script.url.getLocation(function(loc){ prefill(loc && loc.parameter && loc.parameter.tel); });
-  } else {
-    try { prefill(new URLSearchParams(location.search).get('tel')); } catch (e) {}
+  // 링크 값 읽기: ?tel=01012345678 (연락처 미리 채우기, 선택 사항)
+  function start(params){
+    params = params || {};
+    BASE = String(params.d || '').replace(/\D/g, '');
+    if (params.tel) $('phone').value = fmt(digits(params.tel));
+    refresh();
+    loadData();
   }
-  refresh();
-  loadData();
+  if (MODE === 'gas' && google.script.url) {
+    google.script.url.getLocation(function(loc){ start(loc && loc.parameter); });
+  } else {
+    var q = {};
+    try { var sp = new URLSearchParams(location.search); q.d = sp.get('d'); q.tel = sp.get('tel'); } catch (e) {}
+    start(q);
+  }
 })();
 </script>
 </body>
