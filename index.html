@@ -92,7 +92,7 @@
       <span class="brand">[단꿈e 학습지원센터]</span>
       <p>단꿈e 학습을 선택해 주셔서 감사합니다.</p>
       <p>학습 시작에 도움이 되는 몇 가지 내용을 안내드리고자 연락드립니다. 아래에서 통화 가능한 시간대를 선택해 주시면 해당 시간대에 맞춰 연락드리겠습니다.</p>
-      <p class="note">시간대를 선택하지 않으실 경우, 별도 시간 지정 없이 연락드릴 수 있는 점 참고 부탁드립니다.</p>
+      <p class="note">상담 시간을 선택하지 않으신 경우, 별도 전화 연락 없이 문자로 학습 시작 안내를 드릴 예정이니 참고 부탁드립니다.</p>
       <div class="chat">
         <p>안내된 날짜 외에 통화를 원하시거나 원하시는 시간대가 없는 경우에는 채팅 상담으로 문의해 주시면 안내드리겠습니다.</p>
         <span class="chat-tit">▼ 채팅 상담</span>
@@ -140,7 +140,7 @@
           <dt>수집·이용 목적</dt><dd>학습 시작 안내를 위한 통화 일정 확인 및 연락</dd>
           <dt>보유·이용 기간</dt><dd id="retention">수집·이용 목적 달성 후 지체 없이 파기</dd>
         </dl>
-        <p class="pnote">동의를 거부하실 수 있으며, 거부하실 경우 통화 시간대 선택이 제한됩니다. 이 경우 별도 시간 지정 없이 연락드릴 수 있습니다.</p>
+        <p class="pnote">동의를 거부하실 수 있으며, 거부하실 경우 통화 시간대 선택이 제한됩니다. 이 경우 별도 전화 연락 없이 문자로 학습 시작 안내를 드립니다.</p>
         <label class="agree" id="agreeBox">
           <input type="checkbox" id="agree">
           <span class="chk">✓</span>
@@ -379,7 +379,7 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbwWUkj017tcWZwCtq-IavESVC
     if (res.optOut) {
       $('doneTitle').textContent = '확인되었습니다';
       $('donePick').style.display = 'none';
-      $('doneMsg').textContent = '요청하신 대로 별도 연락은 드리지 않겠습니다. 궁금한 점이 있으시면 언제든 학습지원센터로 문의해 주세요.';
+      $('doneMsg').textContent = '요청하신 대로 전화 연락은 드리지 않으며, 학습 시작 안내는 문자로 보내 드리겠습니다. 궁금한 점이 있으시면 언제든 학습지원센터로 문의해 주세요.';
     } else {
       $('doneTitle').textContent = '접수되었습니다';
       $('donePick').style.display = 'inline-block';
