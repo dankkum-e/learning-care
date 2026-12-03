@@ -20,6 +20,7 @@
     padding:4px 10px;border-radius:8px;font-size:14px;margin-bottom:12px}
   .intro p{margin:0 0 10px}
   .intro p.note{color:var(--sub);font-size:13.5px;margin:12px 0 0;padding-top:12px;border-top:1px dashed var(--line)}
+  .intro p.limit{color:var(--orange-d);font-size:13.5px;font-weight:600;margin:8px 0 0}
   h2{font-size:16px;margin:0 0 16px;color:var(--orange-d)}
   label.tit{display:block;font-weight:700;font-size:14px;margin:0 0 8px}
   .field{margin-bottom:22px}
@@ -59,6 +60,9 @@
   .done .pick{display:inline-block;margin:14px 0 4px;padding:8px 16px;border-radius:10px;
     background:var(--orange-l);color:var(--orange-d);font-weight:700;font-size:17px}
   .done .again{margin-top:22px;background:none;border:0;color:var(--sub);text-decoration:underline;font-size:13.5px;cursor:pointer;font-family:inherit}
+  .done.expired .ic{background:#F2F2F2;color:#888;font-weight:700}
+  .chatbtn{display:inline-block;margin-top:22px;padding:13px 22px;border-radius:12px;background:var(--orange);
+    color:#fff;font-weight:700;font-size:16px;text-decoration:none}
   .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#333;color:#fff;
     padding:12px 18px;border-radius:10px;font-size:14px;max-width:90%;display:none;z-index:9}
   .loading{opacity:.55;pointer-events:none}
@@ -85,13 +89,14 @@
 </head>
 <body>
 <div class="wrap">
-  <div class="preview" id="previewBar">미리보기 모드 · 시트에 기록되지 않습니다<br>(현재 10:20 가정 · 오늘 12:00 ~ 12:30은 마감 예시 · 010-0000-0000은 명단 외 번호 예시)</div>
+  <div class="preview" id="previewBar">미리보기 모드 · 시트에 기록되지 않습니다<br>(현재 10:20 가정 · 오늘 12:00 ~ 12:30은 마감 예시 · 010-0000-0000은 명단 외 번호 예시 · 010-9999-9999는 응답 기간 지남 예시)</div>
 
   <div id="formView">
     <div class="card intro">
       <span class="brand">[단꿈e 학습지원센터]</span>
       <p>단꿈e 학습을 선택해 주셔서 감사합니다.</p>
       <p>학습 시작에 도움이 되는 몇 가지 내용을 안내드리고자 연락드립니다. 아래에서 통화 가능한 시간대를 선택해 주시면 해당 시간대에 맞춰 연락드리겠습니다.</p>
+      <p class="limit">※ 통화 가능 시간대는 안내 문자를 받으신 다음 영업일까지 선택하실 수 있습니다.</p>
       <p class="note">상담 시간을 선택하지 않으신 경우, 별도 전화 연락 없이 문자로 학습 시작 안내를 드릴 예정이니 참고 부탁드립니다.</p>
       <div class="chat">
         <p>안내된 날짜 외에 통화를 원하시거나 원하시는 시간대가 없는 경우에는 채팅 상담으로 문의해 주시면 안내드리겠습니다.</p>
@@ -121,7 +126,7 @@
           <button type="button" class="box period" data-period="오전">오전<span class="s">10:00 ~ 12:00</span></button>
           <button type="button" class="box period" data-period="오후">오후<span class="s">12:00 ~ 16:00</span></button>
         </div>
-                <div id="times">
+        <div id="times">
           <label class="tit" style="margin-top:16px">시간대</label>
           <div class="grid2" id="timeGrid"></div>
         </div>
@@ -159,6 +164,14 @@
     <p id="doneMsg"></p>
     <button type="button" class="again" id="againBtn">선택 변경하기</button>
   </div>
+
+  <div id="expiredView" class="card done expired" style="display:none">
+    <div class="ic">!</div>
+    <h3>응답 기간이 지났습니다</h3>
+    <p>통화 가능 시간대는 안내 문자를 받으신<br>다음 영업일까지 선택하실 수 있습니다.</p>
+    <p style="margin-top:8px">통화를 원하시면 채팅 상담으로 문의해 주시면<br>안내드리겠습니다.</p>
+    <a class="chatbtn" href="https://dankkume.channel.io" target="_blank" rel="noopener">채팅 상담 바로가기</a>
+  </div>
 </div>
 <div class="toast" id="toast"></div>
 
@@ -176,7 +189,7 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbwWUkj017tcWZwCtq-IavESVC
   var HAS_GAS = typeof google !== 'undefined' && google.script && google.script.run;
   var MODE = HAS_GAS ? 'gas' : (API_URL ? 'api' : 'mock');
 
-  /* 미리보기 전용: 실제 운영에서는 Apps Script가 날짜·마감을 계산합니다 */
+  /* 미리보기 전용: 실제 운영에서는 Apps Script가 날짜·마감·응답 기한을 계산합니다 */
   var mock = (function(){
     var W = ['일','월','화','수','목','금','토'];
     function key(dt){ return dt.toISOString().slice(0,10); }
@@ -206,6 +219,7 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbwWUkj017tcWZwCtq-IavESVC
       submitChoice: function(p){
         if (!p.agree) return {ok:false, code:'AGREE', message:'개인정보 수집·이용에 동의해 주세요.'};
         if (p.phone === '01000000000') return {ok:false, code:'NOT_FOUND', message:'등록된 연락처를 찾을 수 없습니다. 학습 신청 시 입력하신 연락처를 다시 확인해 주세요.'};
+        if (p.phone === '01099999999') return {ok:false, code:'EXPIRED', message:'응답 기간이 지났습니다. 통화를 원하시면 채팅 상담으로 문의해 주세요.'};
         var k = p.date + '|' + p.time;
         if (!p.optOut && p.date === today && m.isPast(p.time)) return {ok:false, code:'PAST', message:'선택하신 시간대가 이미 지났습니다. 다른 시간대를 선택해 주세요.', page: m.getPageData()};
         if (!p.optOut && (m.counts[k]||0) >= 3 && m.last !== k)
@@ -357,6 +371,7 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbwWUkj017tcWZwCtq-IavESVC
                          time: state.time, optOut: state.optOut, agree: state.agree})
       .then(function(res){
         if (res.ok) return showDone(res);
+        if (res.code === 'EXPIRED') return showExpired();
         toast(res.message || '다시 시도해 주세요.');
         if (res.code === 'NOT_FOUND') {
           var h = $('phoneHint'); h.textContent = res.message; h.classList.add('err');
@@ -386,6 +401,13 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbwWUkj017tcWZwCtq-IavESVC
       $('donePick').textContent = disp(res.label);
       $('doneMsg').textContent = '선택하신 시간대 안에 연락드리겠습니다. 감사합니다.';
     }
+    window.scrollTo(0,0);
+  }
+
+  // 응답 기한(배정일 다음 영업일)이 지난 경우: 접수하지 않고 채팅 상담 안내
+  function showExpired(){
+    $('formView').style.display = 'none'; $('doneView').style.display = 'none';
+    $('expiredView').style.display = 'block';
     window.scrollTo(0,0);
   }
 
